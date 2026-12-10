@@ -38,6 +38,14 @@ import requests
 HERE       = Path(__file__).parent
 from tradebot.adapters.broker.token import TOKEN_FILE   # single broker-token source
 
+# 2026-12-10 (user): Tradebot no longer receives the Fyers feed. The token goes ONLY to
+# Equity_Intra_BTST (Index F&O option chains), in its git-ignored data/secrets/. Tradebot's
+# own access_token.txt is retired (renamed *.retired), so no Tradebot program can use Fyers.
+from pathlib import Path as _P
+EQBTST_TOKEN_FILE = _P(os.environ.get(
+    "EQBTST_FYERS_TOKEN_FILE",
+    r"d:/Python Projects/Equity_Intra_BTST/data/secrets/fyers_access_token.txt"))
+
 APP_ID       = os.environ.get("FYERS_APP_ID", "WVDZUTO6HL-100")
 SECRET_KEY   = os.environ.get("FYERS_SECRET_KEY", "")
 FY_ID        = os.environ.get("FYERS_FY_ID", "")
@@ -142,8 +150,9 @@ def main() -> None:
     except Exception as exc:
         print(f"FAILED: {exc}")
         sys.exit(1)
-    TOKEN_FILE.write_text(token, encoding="utf-8")
-    print(f"OK — access token written to {TOKEN_FILE}")
+    EQBTST_TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    EQBTST_TOKEN_FILE.write_text(token, encoding="utf-8")
+    print(f"OK — access token written to {EQBTST_TOKEN_FILE}")
 
 
 if __name__ == "__main__":

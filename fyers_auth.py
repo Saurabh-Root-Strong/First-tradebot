@@ -45,6 +45,14 @@ _VALIDATE_URL  = "https://api-t1.fyers.in/api/v3/validate-authcode"
 
 from tradebot.adapters.broker.token import TOKEN_FILE   # single broker-token source
 
+# 2026-12-10 (user): Tradebot no longer receives the Fyers feed. The token goes ONLY to
+# Equity_Intra_BTST (Index F&O option chains), in its git-ignored data/secrets/. Tradebot's
+# own access_token.txt is retired (renamed *.retired), so no Tradebot program can use Fyers.
+from pathlib import Path as _P
+EQBTST_TOKEN_FILE = _P(os.environ.get(
+    "EQBTST_FYERS_TOKEN_FILE",
+    r"d:/Python Projects/Equity_Intra_BTST/data/secrets/fyers_access_token.txt"))
+
 
 # ── Local OAuth callback server ────────────────────────────────────────────────
 
@@ -201,13 +209,14 @@ def main() -> None:
         print("  - redirect URI mismatch between code and Fyers Dashboard")
         sys.exit(1)
 
-    TOKEN_FILE.write_text(access_token, encoding="utf-8")
+    EQBTST_TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    EQBTST_TOKEN_FILE.write_text(access_token, encoding="utf-8")
 
     print()
     print(sep)
     print("  SUCCESS — Access token generated")
     print(sep)
-    print(f"  Saved to    : {TOKEN_FILE.resolve()}")
+    print(f"  Saved to    : {EQBTST_TOKEN_FILE.resolve()}")
     print(f"  Token prefix: {access_token[:50]}...")
     print()
 
@@ -217,7 +226,12 @@ def main() -> None:
     # from 09:15 to 09:46. Best-effort: the token is already on disk, so a failed or
     # skipped push (no SSH key, laptop offline, local-only dev) must never look like a
     # failed login. push_token.py prints exactly what it did and how to retry.
+    # 2026-12-10: Tradebot retired as a Fyers consumer. The token now feeds only
+    # Equity_Intra_BTST's Index F&O capture on this laptop; a VM copy would restart the
+    # VM capturer and spend the same login's 5,000/day Data budget. Push only on request.
     try:
+        if os.environ.get("TRADEBOT_PUSH_VM", "0") != "1":
+            raise RuntimeError("off (set TRADEBOT_PUSH_VM=1 to send the token to the VM)")
         from push_token import push
         push()
     except Exception as exc:                       # import/OS error — never fatal here
