@@ -43,3 +43,5 @@ fyersDataSocket.log
 
 # backtest harvest caches (derived, machine-specific)
 bt_cache/
+access_token.txt.*
+*.bak
