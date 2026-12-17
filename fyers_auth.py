@@ -35,7 +35,17 @@ import requests
 
 # ── Credentials ────────────────────────────────────────────────────────────────
 CLIENT_ID    = os.environ.get("FYERS_APP_ID",     "WVDZUTO6HL-100")
-SECRET_KEY   = os.environ.get("FYERS_SECRET_KEY", "QEUPA8AAA6")
+SECRET_KEY   = os.environ.get("FYERS_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    # 2026-12-11: no secret in the source any more (this repo is public). Same git-ignored
+    # file the eqbtst board's login button reads.
+    try:
+        SECRET_KEY = open(os.environ.get(
+            "EQBTST_FYERS_SECRET_FILE",
+            r"d:/Python Projects/Equity_Intra_BTST/data/secrets/fyers_app_secret.txt"),
+            encoding="utf-8").read().strip()
+    except OSError:
+        SECRET_KEY = ""   # main() then asks for it
 LOCAL_PORT   = int(os.environ.get("FYERS_PORT",   "8085"))
 REDIRECT_URI = f"http://127.0.0.1:{LOCAL_PORT}"
 
@@ -110,6 +120,17 @@ def _wait_for_auth_code(timeout: int = 120) -> str:
     return _CallbackHandler.captured["auth_code"]
 
 
+def _eqbtst_listener() -> bool:
+    """Is the eqbtst board's login listener on our port? (its /url answers with its mark)"""
+    import json
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"{REDIRECT_URI}/url", timeout=1.5) as r:
+            return json.loads(r.read().decode("utf-8")).get("app") == "eqbtst-fyers-login"
+    except Exception:
+        return False
+
+
 # ── Token exchange ─────────────────────────────────────────────────────────────
 
 def generate_access_token(auth_code: str, secret_key: str) -> str:
@@ -179,6 +200,29 @@ def main() -> None:
         })
     )
 
+    # 2026-12-11: the eqbtst board (Index F&O page) runs its own listener on this port for
+    # its "Log in to Fyers" button. If it holds the port, hand the redirect to it: it swaps
+    # the code and saves the same token file; here we only open the browser and wait.
+    if _eqbtst_listener():
+        before = EQBTST_TOKEN_FILE.stat().st_mtime if EQBTST_TOKEN_FILE.exists() else 0.0
+        print(f"\nThe eqbtst board is listening on {REDIRECT_URI} — it will save the token.")
+        print("Opening Fyers login in your browser...\n")
+        webbrowser.open(auth_url, new=1)
+        print("Waiting for the green tick page (timeout: 3 minutes)...")
+        import time
+        for _ in range(90):
+            time.sleep(2)
+            if EQBTST_TOKEN_FILE.exists() and EQBTST_TOKEN_FILE.stat().st_mtime > before:
+                print()
+                print(sep)
+                print("  SUCCESS — token saved by the eqbtst board")
+                print(f"  Saved to    : {EQBTST_TOKEN_FILE.resolve()}")
+                print(sep)
+                return
+        print("\nERROR: no new token within 3 minutes. Use the board's 'Log in to Fyers' "
+              "button, or close the board and run this again.")
+        sys.exit(1)
+
     print(f"\nStarting local callback server on {REDIRECT_URI} ...")
     print("Opening Fyers login in your browser...\n")
 
@@ -217,7 +261,6 @@ def main() -> None:
     print("  SUCCESS — Access token generated")
     print(sep)
     print(f"  Saved to    : {EQBTST_TOKEN_FILE.resolve()}")
-    print(f"  Token prefix: {access_token[:50]}...")
     print()
 
     # Ship it to the VM in the SAME action that minted it. The VM cannot mint its own
