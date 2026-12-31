@@ -273,17 +273,14 @@ def main() -> None:
     # Equity_Intra_BTST's Index F&O capture on this laptop; a VM copy would restart the
     # VM capturer and spend the same login's 5,000/day Data budget. Push only on request.
     try:
-        if os.environ.get("TRADEBOT_PUSH_VM", "0") != "1":
-            raise RuntimeError("off (set TRADEBOT_PUSH_VM=1 to send the token to the VM)")
-        from push_token import push
-        push()
+        if os.environ.get("TRADEBOT_PUSH_VM", "0") == "1":
+            from push_token import push
+            push()
     except Exception as exc:                       # import/OS error — never fatal here
         print(f"  VM push skipped ({type(exc).__name__}: {exc}) — "
               f"run push_token.py manually if the VM needs this token.")
     print()
-    print("  TradeBot.py will auto-read access_token.txt on startup.")
-    print()
-    print("  Now run:  .venv\\Scripts\\python.exe TradeBot.py")
+    print("  For the Equity BTST board (:8055). Nothing else to run.")
     print(sep)
 
 
